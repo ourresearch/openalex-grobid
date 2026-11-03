@@ -16,7 +16,12 @@ from exceptions import PDFProcessingError
 
 GROBID_URL = "http://localhost:8070"
 GROBID_XML_BUCKET = "openalex-grobid-xml"
-MAX_FILE_SIZE_IN_MB = 20
+# 150, was 20 (oxjob #1987, 3 Nov 2026). At 20 the wrapper refused ~6% of recent arXiv PDFs (figure-heavy papers,
+# up to ~125 MB), and a refused parse also hides the PDF itself (Walden PDF.py keeps only successful parses). Stock
+# grobid 0.9.1-full on a task-sized box (16 CPU / 32 GB, 10 at a time) parsed 111/111 such PDFs (median 26.8 MB, max
+# 123.6 MB) with a body, median 13.5 s, max 92 s: inside GROBID_TOTAL_DEADLINE_SECONDS. The size of these files is
+# images, not text, so GROBID's work grows little with it.
+MAX_FILE_SIZE_IN_MB = 150
 PDF_BUCKET = "openalex-pdfs"
 
 # A 503 from the sidecar is back-pressure, not failure, so it is worth actually
