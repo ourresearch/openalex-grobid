@@ -14,6 +14,11 @@ env:
   TASK_FAMILY: grobid-task
   CONTAINER_NAME: grobid-api
   GROBID_IMAGE: grobid/grobid:0.9.1-full
+  # crane pushes the image. Docker's push HEADs the manifest first, which needs ecr:BatchGetImage, and this deploy
+  # user lacks it (every deploy from 3 Nov 2026 failed on that 403); crane reads the 403 as "not there yet" and pushes.
+  # Once the deploy user has ecr:BatchGetImage, plain docker push works again.
+  CRANE_VERSION: v0.22.1
+  CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
 
 jobs:
   deploy:
@@ -36,16 +41,23 @@ jobs:
       id: login-ecr
       uses: aws-actions/amazon-ecr-login@5a88a04c91d5c6f97aae0d9be790e64d9b1d47b7 # v1
 
+    - name: Install crane
+      run: |
+        curl -sSfL -o /tmp/crane.tar.gz "https://github.com/google/go-containerregistry/releases/download/${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
+        echo "${CRANE_SHA256}  /tmp/crane.tar.gz" | sha256sum -c -
+        sudo tar -xzf /tmp/crane.tar.gz -C /usr/local/bin crane
+
     - name: Build and Push Docker Image
       id: build-image
       env:
         ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         IMAGE_TAG: ${{ github.sha }}
-      # --provenance=false (oxjob #1987, 3 Nov 2026): newer Docker on the runners pushes a provenance index and then
-      # HEADs the manifest by digest, which needs ecr:BatchGetImage; GitHubActionsECSDeployPolicy lacks it (403).
+      # --provenance=false keeps it a single image manifest (oxjob #1987); crane pushes it (see CRANE_VERSION above).
       run: |
         docker build --provenance=false -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-        docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+        docker save -o /tmp/grobid-api.tar $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+        crane push /tmp/grobid-api.tar $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+        rm -f /tmp/grobid-api.tar
         echo "IMAGE_URI=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_ENV
 
     - name: Retrieve Current Task Definition
