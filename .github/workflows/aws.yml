@@ -13,7 +13,11 @@ env:
   ECS_CLUSTER: grobid
   TASK_FAMILY: grobid-task
   CONTAINER_NAME: grobid-api
-  GROBID_IMAGE: grobid/grobid:0.9.1-full
+  # The GROBID sidecar: stock 0.9.1 plus our one-class table patch, built once with grobid-patch/build.sh and kept in
+  # this ECR repo as grobid-0.9.1-full-tables-1 (grobid-patch/README.md). Pinned by digest, so the image that was
+  # tested is the image that runs. To run stock GROBID instead, set GROBID_PATCHED_DIGEST to "".
+  GROBID_STOCK_IMAGE: grobid/grobid:0.9.1-full
+  GROBID_PATCHED_DIGEST: sha256:ece83f5d862c9cee9f73ac8cefe2d5a9678c29e31e0cd980f09bdb24bc9f5bfe
   # crane pushes the image. Docker's push HEADs the manifest first, which needs ecr:BatchGetImage, and this deploy
   # user lacks it (every deploy from 3 Nov 2026 failed on that 403); crane reads the 403 as "not there yet" and pushes.
   # Once the deploy user has ecr:BatchGetImage, plain docker push works again.
@@ -60,6 +64,16 @@ jobs:
         rm -f /tmp/grobid-api.tar
         echo "IMAGE_URI=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_ENV
 
+    - name: Choose the GROBID Sidecar Image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        if [ -n "$GROBID_PATCHED_DIGEST" ]; then
+          echo "GROBID_IMAGE_URI=$ECR_REGISTRY/$ECR_REPOSITORY@$GROBID_PATCHED_DIGEST" >> $GITHUB_ENV
+        else
+          echo "GROBID_IMAGE_URI=$GROBID_STOCK_IMAGE" >> $GITHUB_ENV
+        fi
+
     - name: Retrieve Current Task Definition
       id: get-task-def
       run: |
@@ -68,7 +82,7 @@ jobs:
     - name: Update Task Definition with New Image
       id: update-task-def
       run: |
-        NEW_TASK_DEF=$(jq --arg IMAGE "$IMAGE_URI" --arg GROBID_IMAGE "$GROBID_IMAGE" \
+        NEW_TASK_DEF=$(jq --arg IMAGE "$IMAGE_URI" --arg GROBID_IMAGE "$GROBID_IMAGE_URI" \
           '(.containerDefinitions[] | select(.name == "grobid-api")).image = $IMAGE | (.containerDefinitions[] | select(.name == "grobid")).image = $GROBID_IMAGE | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
           task-def.json)
           

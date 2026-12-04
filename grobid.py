@@ -58,7 +58,7 @@ GROBID_HEALTH_TIMEOUT_SECONDS = 5
 # the stock image with no mounted grobid.yaml and GROBID no longer reads env vars,
 # so we cannot set this — it is a record of what the pinned image ships, and the
 # Dockerfile default is tested against it. Verify against a running sidecar at
-# /grobid-health (pool metrics) and re-check on any GROBID_IMAGE bump.
+# /grobid-health (pool metrics) and re-check on any GROBID_STOCK_IMAGE bump.
 SIDECAR_CONCURRENCY = 10  # stock grobid 0.9.1
 
 # Cloudflare R2, not S3 — an S3-protocol client pointed at R2_ENDPOINT. Both

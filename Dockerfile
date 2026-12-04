@@ -19,7 +19,7 @@ EXPOSE 8080
 # GROBID dropped environment-variable configuration, so the only way to set it
 # ourselves would be mounting a config file into the sidecar; until we do, the
 # image is the source of truth and this has to match it. Re-check on any
-# GROBID_IMAGE bump: `concurrency` in grobid-home/config/grobid.yaml upstream,
+# GROBID_STOCK_IMAGE bump: `concurrency` in grobid-home/config/grobid.yaml upstream,
 # or the live pool metrics at the sidecar's /api/health.
 #
 # GUNICORN_WORKERS overrides it from the task definition, so tuning does not

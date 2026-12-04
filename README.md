@@ -108,5 +108,10 @@ not when it completes — new code is not serving until the service stabilises:
 aws ecs wait services-stable --cluster grobid --services grobid-service --region us-east-1
 ```
 
-The GROBID sidecar image is pinned in `.github/workflows/aws.yml` as
-`GROBID_IMAGE`; reverting it is a one-line change plus a push.
+The GROBID sidecar is the stock image (`GROBID_STOCK_IMAGE` in
+`.github/workflows/aws.yml`) plus a one-class patch that keeps tables with a title but
+no legend (`grobid-patch/README.md`), built once and kept in ECR; the workflow pins it
+by digest as `GROBID_PATCHED_DIGEST`. Setting that to `""` runs the stock image
+(`GROBID_STOCK_IMAGE`) instead: a one-line change plus a push. Fastest rollback, with no
+build: point the service at the previous task definition revision
+(`aws ecs update-service --cluster grobid --service grobid-service --task-definition grobid-task:<n>`).
